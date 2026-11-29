@@ -110,6 +110,15 @@ class ApiDocumentationTest {
         assertThat(response.body()).contains("Swagger UI");
     }
 
+    @Test
+    @Story("Swagger UI at the Service Root")
+    @Description("Verifies that the service root (/) redirects to the Swagger UI page.")
+    void serviceRootOpensSwaggerUi() {
+        var response = get("/");
+        assertThat(response.uri().getPath()).startsWith("/swagger-ui/");
+        assertThat(response.body()).contains("Swagger UI");
+    }
+
     // --- Allure Step Helpers ---
 
     @Step("GET /v3/api-docs and parse the OpenAPI document")

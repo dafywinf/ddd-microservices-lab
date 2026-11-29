@@ -28,3 +28,10 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+
+# The service root (/) opens the Swagger UI, so a browser landing on the bare host finds the API docs. An environment
+# that shouldn't publish docs (production) turns them off instead: springdoc.swagger-ui.enabled=false and
+# springdoc.api-docs.enabled=false, set by the deploy repo.
+springdoc:
+  swagger-ui:
+    use-root-path: true
