@@ -24,15 +24,14 @@ on:
         description: 'Existing release to rebuild, e.g. 1.1.0 (tag inventory-service-v1.1.0)'
         required: true
 
-# concurrency:
-#   group: "gh-pages-deploy"
-#   cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # required to push to gh-pages branch
+      contents: read
+    outputs:
+      tests: ${{ steps.summary.outputs.headline }}
+      report-url: ${{ steps.report-artifact.outputs.artifact-url }}
     # Set the default working directory for all 'run' commands in this job
     defaults:
       run:
@@ -52,31 +51,91 @@ jobs:
     - name: Build and Test Inventory Service
       run: mvn clean verify --batch-mode -ntp
 
-    # - name: Fetch Allure history
-    #   uses: actions/checkout@v4
-    #   if: always()
-    #   continue-on-error: true
-    #   with:
-    #     ref: gh-pages
-    #     path: gh-pages
-    #
-    # - name: Generate Allure Report
-    #   uses: simple-elf/allure-report-action@master
-    #   if: always()
-    #   with:
-    #     allure_results: inventory-service/target/allure-results
-    #     allure_history: allure-history
-    #     keep_reports: 20
-    #
-    # - name: Deploy to GitHub Pages
-    #   uses: peaceiris/actions-gh-pages@v4
-    #   if: always()
-    #   with:
-    #     github_token: ${{ secrets.GITHUB_TOKEN }}
-    #     publish_branch: gh-pages
-    #     publish_dir: allure-history
-    #     keep_files: true                     # <--- Prevents deleting the inventory report
-    #     destination_dir: inventory-service       # <--- Puts the report in its own folder
+    # Test reports, also when tests fail: a summary on the run page, and the Allure report as one HTML file under
+    # the run's Artifacts. On main the raw results also go to the report job, which publishes them to GitHub Pages
+    - name: Test summary
+      id: summary
+      if: ${{ !cancelled() }}
+      run: |
+        python3 -I ../.github/scripts/test-summary.py "Inventory service" target/surefire-reports > "$RUNNER_TEMP/tests.md"
+        cat "$RUNNER_TEMP/tests.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "headline=$(head -1 "$RUNNER_TEMP/tests.md" | sed 's/^### //')" >> "$GITHUB_OUTPUT"
+
+    - name: Allure report
+      if: ${{ !cancelled() && hashFiles('inventory-service/target/allure-results/*') != '' }}
+      run: ../.github/scripts/allure.sh generate --single-file --clean target/allure-results -o target/allure-report
+
+    - uses: actions/upload-artifact@v7
+      id: report-artifact
+      if: ${{ !cancelled() }}
+      with:
+        name: inventory-service-allure-report
+        path: inventory-service/target/allure-report/index.html
+        if-no-files-found: ignore
+        retention-days: 30
+
+    - name: Link the report
+      if: ${{ !cancelled() && steps.report-artifact.outputs.artifact-url != '' }}
+      env:
+        URL: ${{ steps.report-artifact.outputs.artifact-url }}
+      run: echo "**Allure report:** [download]($URL), unzip, then open \`index.html\`" >> "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      with:
+        name: inventory-service-allure-results
+        path: inventory-service/target/allure-results
+        if-no-files-found: ignore
+        retention-days: 1
+
+  # On main, pass or fail: publish the Allure report to GitHub Pages at <owner>.github.io/<repo>/inventory-service/, with
+  # trend graphs across runs. One publish per service at a time; the script handles a race with the other service
+  report:
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    concurrency:
+      group: allure-pages-inventory-service
+      cancel-in-progress: false
+    permissions:
+      contents: write   # push the report to the gh-pages branch
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+      # Missing if the build stopped before the tests ran; the script then only warns
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: inventory-service-allure-results
+          path: allure-results
+      - name: Publish the inventory-service report
+        run: .github/scripts/publish-allure-report.sh inventory-service allure-results
+
+  # On a PR, pass or fail: one comment per service with the test result and the report link, updated in place on
+  # each push. A fork's PR gets a read-only token, so the comment is skipped there; the run page still has the links
+  pr-comment:
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.outputs.tests != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # comment on the PR
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comment on the PR
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SERVICE: inventory-service
+          TESTS: ${{ needs.build.outputs.tests }}
+          REPORT_URL: ${{ needs.build.outputs.report-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/comment-test-report.sh
 
   # On main only, after the tests pass: semantic-release reads the Conventional Commits that touched inventory-service/
   # since its last tag and, if any is a feat or fix, tags inventory-service-vX.Y.Z and creates a GitHub Release
