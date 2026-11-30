@@ -61,6 +61,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- /actuator/prometheus: metrics for the cluster's Prometheus (ServiceMonitor in the deploy repo) -->
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+    </dependency>
     <!-- OpenAPI document at /v3/api-docs and Swagger UI at /swagger-ui.html -->
     <dependency>
       <groupId>org.springdoc</groupId>
