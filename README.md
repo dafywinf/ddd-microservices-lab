@@ -186,6 +186,14 @@ Generate and serve Allure report:
 mvn allure:serve
 ```
 
+### Reports from CI
+
+| Where | What |
+|---|---|
+| [order-service](https://dafywinf.github.io/ddd-microservices-lab/order-service/) · [inventory-service](https://dafywinf.github.io/ddd-microservices-lab/inventory-service/) | The latest `main` build's Allure report, with trends across earlier `main` builds |
+| A pull request's comments | One comment per service with the pass/fail counts and that build's report, updated on every push |
+| The top of any Actions run | The same summary, failing tests and a download link for the report (one `index.html`, kept for 30 days) |
+
 ### Tests verify
 
 -   **HandleOrderPlacedTest**: Logic isolation with `@EmbeddedKafka`

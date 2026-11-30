@@ -38,4 +38,3 @@ if failed:
         cell = lambda s: s.replace("|", "\\|").replace("\n", " ")
         print(f"| {cell(cls)} | {cell(name)} | {cell(message)} |")
     print()
-print("The full Allure report is under **Artifacts** at the bottom of this page.\n")

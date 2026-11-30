@@ -56,7 +56,9 @@ HTML
   git -C "$SITE" add --all
   git -C "$SITE" commit --quiet -m "$SERVICE report for ${GITHUB_SHA::7} (run $GITHUB_RUN_NUMBER)"
   if git -C "$SITE" push --quiet origin gh-pages; then
-    echo "Published: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/$SERVICE/"
+    url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/$SERVICE/"
+    echo "Published: $url"
+    echo "**$SERVICE Allure report (main, with history):** $url" >> "$GITHUB_STEP_SUMMARY"
     exit 0
   fi
   echo "Push $attempt lost a race with the other service; trying again on top of it"

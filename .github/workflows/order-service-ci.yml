@@ -29,6 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      tests: ${{ steps.summary.outputs.headline }}
+      report-url: ${{ steps.report-artifact.outputs.artifact-url }}
     # Set the default working directory for all 'run' commands in this job
     defaults:
       run:
@@ -51,20 +54,31 @@ jobs:
     # Test reports, also when tests fail: a summary on the run page, and the Allure report as one HTML file under
     # the run's Artifacts. On main the raw results also go to the report job, which publishes them to GitHub Pages
     - name: Test summary
+      id: summary
       if: ${{ !cancelled() }}
-      run: python3 -I ../.github/scripts/test-summary.py "Order service" target/surefire-reports >> "$GITHUB_STEP_SUMMARY"
+      run: |
+        python3 -I ../.github/scripts/test-summary.py "Order service" target/surefire-reports > "$RUNNER_TEMP/tests.md"
+        cat "$RUNNER_TEMP/tests.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "headline=$(head -1 "$RUNNER_TEMP/tests.md" | sed 's/^### //')" >> "$GITHUB_OUTPUT"
 
     - name: Allure report
       if: ${{ !cancelled() && hashFiles('order-service/target/allure-results/*') != '' }}
       run: ../.github/scripts/allure.sh generate --single-file --clean target/allure-results -o target/allure-report
 
     - uses: actions/upload-artifact@v7
+      id: report-artifact
       if: ${{ !cancelled() }}
       with:
         name: order-service-allure-report
         path: order-service/target/allure-report/index.html
         if-no-files-found: ignore
         retention-days: 30
+
+    - name: Link the report
+      if: ${{ !cancelled() && steps.report-artifact.outputs.artifact-url != '' }}
+      env:
+        URL: ${{ steps.report-artifact.outputs.artifact-url }}
+      run: echo "**Allure report:** [download]($URL), unzip, then open \`index.html\`" >> "$GITHUB_STEP_SUMMARY"
 
     - uses: actions/upload-artifact@v7
       if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -99,6 +113,29 @@ jobs:
           path: allure-results
       - name: Publish the order-service report
         run: .github/scripts/publish-allure-report.sh order-service allure-results
+
+  # On a PR, pass or fail: one comment per service with the test result and the report link, updated in place on
+  # each push. A fork's PR gets a read-only token, so the comment is skipped there; the run page still has the links
+  pr-comment:
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.build.outputs.tests != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # comment on the PR
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comment on the PR
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          SERVICE: order-service
+          TESTS: ${{ needs.build.outputs.tests }}
+          REPORT_URL: ${{ needs.build.outputs.report-url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/comment-test-report.sh
 
   # On main only, after the tests pass: semantic-release reads the Conventional Commits that touched order-service/
   # since its last tag and, if any is a feat or fix, tags order-service-vX.Y.Z and creates a GitHub Release
