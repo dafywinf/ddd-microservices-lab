@@ -119,6 +119,15 @@ class ApiDocumentationTest {
         assertThat(response.body()).contains("Swagger UI");
     }
 
+    @Test
+    @Story("Running Version Published")
+    @Description("Verifies that /actuator/info reports the build version and the Git commit the service was built from.")
+    void runningVersionIsPublished() {
+        var info = MAPPER.readTree(get("/actuator/info").body());
+        assertThat(info.path("build").path("version").asString()).isNotBlank();
+        assertThat(info.path("git").path("commit").path("id").asString()).isNotBlank();
+    }
+
     // --- Allure Step Helpers ---
 
     @Step("GET /v3/api-docs and parse the OpenAPI document")
