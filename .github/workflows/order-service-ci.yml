@@ -157,3 +157,11 @@ jobs:
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.title=order-service
+      # Continuous delivery without waiting for Renovate's schedule: ask Mend to run on the deploy repo now that the
+      # image exists. Only on a release from main; never fails the job (Renovate's schedule is the fallback).
+      - name: Ask Renovate to pick up order-service $VERSION
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          RENOVATE_TRIGGER_TOKEN: ${{ secrets.RENOVATE_TRIGGER_TOKEN }}
+        run: .github/scripts/trigger-renovate.sh
