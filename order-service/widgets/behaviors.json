@@ -1,0 +1,1 @@
+{"total":2,"items":[{"uid":"4cc8337c37aad3c5a7bda1bf4c28975d","name":"Order Management","statistic":{"failed":0,"broken":0,"skipped":0,"passed":4,"unknown":0,"total":4}},{"uid":"a374b1831ad5d470dbcba877d769406e","name":"Observability","statistic":{"failed":0,"broken":0,"skipped":0,"passed":1,"unknown":0,"total":1}}]}
