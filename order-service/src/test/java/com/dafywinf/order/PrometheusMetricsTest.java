@@ -7,13 +7,9 @@ import io.qameta.allure.Step;
 import io.qameta.allure.Story;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.redpanda.RedpandaContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -28,43 +24,13 @@ import static org.awaitility.Awaitility.await;
 @Epic("Observability")
 @Feature("Prometheus Metrics")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-class PrometheusMetricsTest {
+@DirtiesContext
+class PrometheusMetricsTest implements SharedContainers {
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
     @LocalServerPort
     int port;
-
-    static final GenericContainer<?> MONGO = new GenericContainer<>(TestImages.MONGO)
-            .withExposedPorts(27017)
-            .withCommand("mongod --replSet rs0 --bind_ip_all")
-            .waitingFor(Wait.forLogMessage(".*Waiting for connections.*\\n", 1));
-
-    static final RedpandaContainer KAFKA = new RedpandaContainer(TestImages.REDPANDA);
-
-    static {
-        var mongoThread = new Thread(MONGO::start, "start-mongo");
-        var kafkaThread = new Thread(KAFKA::start, "start-kafka");
-        mongoThread.start();
-        kafkaThread.start();
-        try {
-            mongoThread.join();
-            kafkaThread.join();
-            MONGO.execInContainer("mongosh", "--eval",
-                    "rs.initiate({_id:'rs0',members:[{_id:0,host:'localhost:27017'}]})");
-            Thread.sleep(1_500);
-        } catch (Exception e) {
-            throw new RuntimeException("Container startup failed", e);
-        }
-    }
-
-    @DynamicPropertySource
-    static void infrastructure(DynamicPropertyRegistry registry) {
-        registry.add("spring.mongodb.uri", () ->
-                "mongodb://localhost:" + MONGO.getMappedPort(27017)
-                        + "/orders?directConnection=true&replicaSet=rs0");
-        registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
-    }
 
     @Test
     @Story("Prometheus Endpoint Availability")
@@ -138,7 +104,6 @@ class PrometheusMetricsTest {
 
         return captured.get();
     }
-
 
     @Step("Assert metric '{name}' is present in scrape output")
     private void assertMetricPresent(String body, String name) {
