@@ -14,7 +14,7 @@ database.
 -   **order-service** manages Orders and publishes `OrderPlaced`
 -   **inventory-service** manages stock and reacts to orders
 -   **Redpanda** provides Kafka-compatible event streaming
--   **MongoDB per service** provides isolated persistence
+-   **A MongoDB database per service** provides isolated persistence
 -   **Outbox pattern** ensures reliable event publishing
 
 ------------------------------------------------------------------------
@@ -88,14 +88,11 @@ java -version
 docker compose -f platform/platform.yml up -d
 ```
 
-### 2. Initialise Mongo replica sets (Required for @Transactional)
+### 2. MongoDB
 
-Run once only:
-
-``` bash
-docker exec -it mongo-orders mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo-orders:27017"}]})'
-docker exec -it mongo-inventory mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo-inventory:27017"}]})'
-```
+Nothing to do. The platform runs one MongoDB as a single-node replica set (required for `@Transactional`), and
+`mongo-inventory-init` initialises it on start-up. It is published on host port 27018. Each service keeps its own
+database on it: `orders` for order-service, `inventory_db` for inventory-service. SIT is laid out the same way.
 
 ### 3. Start services
 
