@@ -4,9 +4,10 @@ server:
 spring:
   application:
     name: order-service
-  data:
-    mongodb:
-      uri: mongodb://localhost:27017/orders?replicaSet=rs0
+  # The platform's single MongoDB (host port 27018), shared with inventory-service, each with its own database.
+  # directConnection: the replica set advertises mongo-inventory:27017, which only resolves inside Docker.
+  mongodb:
+    uri: mongodb://localhost:27018/orders?replicaSet=rs0&directConnection=true
 
   kafka:
     bootstrap-servers: localhost:9092
