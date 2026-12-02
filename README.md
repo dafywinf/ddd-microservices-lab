@@ -191,10 +191,19 @@ mvn allure:serve
 | A pull request's comments | One comment per service with the pass/fail counts and that build's report, updated on every push |
 | The top of any Actions run | The same summary, failing tests and a download link for the report (one `index.html`, kept for 30 days) |
 
-### Tests verify
+### What the tests cover
 
--   **HandleOrderPlacedTest**: Logic isolation with `@EmbeddedKafka`
--   **KafkaEndToEndTest**: Full pipeline using Testcontainers
+Each service has three kinds of test. They need Docker but no running platform: Testcontainers starts one Mongo
+(as a replica set) and one Redpanda per test run, shared by every integration test through `SharedContainers`.
+
+| Kind | Tests | What they prove |
+|---|---|---|
+| Unit (no Spring, under 1 s) | `domain/OrderTest`, `domain/StockItemTest` | The `Order` state machine and `StockItem.reserve` rules |
+| Integration | `PlaceOrderTest`, `HandleOrderPlacedTest`, `ListOrdersTest`, `ListInventoryTest`, `KafkaEndToEndTest` | Transactions, outbox and idempotency against real Mongo and Redpanda; paging; the Kafka pipeline end to end |
+| Operational | `ApiDocumentationTest`, `PrometheusMetricsTest` | The OpenAPI document and `/actuator/prometheus` |
+
+Behavioural scenarios are moving to a separate acceptance-spec repo that runs against built images. See
+[docs/atdd/design.md](docs/atdd/design.md) and the task list in [docs/atdd/tasks.md](docs/atdd/tasks.md).
 
 ------------------------------------------------------------------------
 

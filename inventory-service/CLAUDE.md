@@ -41,12 +41,12 @@ docker compose -f platform/platform.yml up -d        # start all infra
 docker compose -f platform/platform.yml down -v      # stop and wipe volumes (reset)
 ```
 
-Mongo replica set init (run once after first `docker compose -f platform/platform.yml up -d`):
+MongoDB: the platform runs one Mongo (`mongo-inventory`, host port 27018) as a single-node replica set, and
+`mongo-inventory-init` initialises it on start-up, so there is nothing to run by hand. Each service has its own
+database on it: `inventory_db` here, `orders` for order-service. Connect from the host with `directConnection=true`,
+because the replica set advertises `mongo-inventory:27017`, which only resolves inside Docker.
 
-```bash
-docker exec -it mongo-orders    mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo-orders:27017"}]})'
-docker exec -it mongo-inventory mongosh --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"mongo-inventory:27017"}]})'
-```
+Tests need Docker but not the platform: see [Tests](#tests) below.
 
 ## Package structure (both services follow the same layout)
 
@@ -110,8 +110,7 @@ All event records are defined in `events/Events.java` per service. They are plai
 ## UI consoles (local only)
 
 - Redpanda Console: http://localhost:8089
-- Mongo Express (orders): http://localhost:8090 (admin/pass)
-- Mongo Express (inventory): http://localhost:8091 (admin/pass)
+- Mongo Express: http://localhost:8091 (admin/pass); one instance, showing both services' databases
 
 ## Note on CLAUDE.md spec file
 
@@ -144,7 +143,7 @@ Squash incremental/WIP commits before merging. Each commit on `main` should repr
 ## Session notes (last updated 2026-02-28)
 
 ### Jackson import
-Spring Boot 4.0.2 uses Jackson 3.x (`tools.jackson`), not 2.x (`com.fasterxml.jackson`). The `tools.jackson.databind.ObjectMapper` imports throughout this service are **correct** — do not change them.
+Spring Boot 4 uses Jackson 3.x (`tools.jackson`), not 2.x (`com.fasterxml.jackson`). The `tools.jackson.databind.ObjectMapper` imports throughout this service are **correct** — do not change them.
 
 ### Partial-reservation fix (done)
 The original `OrdersListener` iterated over line items calling `inventory.reserve()` one at a time, saving each to MongoDB immediately. If item 2 of 3 failed, item 1 was already persisted — partial state.
@@ -161,8 +160,26 @@ Domain exceptions (`IllegalArgumentException`, `IllegalStateException`) are caug
 `OrdersListener` is now a thin adapter: deserialise payload → call `inventory.handleOrderPlaced(evt)`.
 
 ### Known remaining issues (not yet fixed)
-- **Failed outbox messages never retried** — `OutboxPublisher` marks them `FAILED` and never polls them again. Events can be silently dropped if Kafka is down.
+- **Failed outbox messages never retried** — `OutboxPublisher` marks them `FAILED` and never polls them again. Events can be silently dropped if Kafka is down. Planned: ATDD task T24.
 - **Blocking `.get()` in `OutboxPublisher`** — synchronous Kafka send blocks the scheduler thread.
-- **No index on `outbox.status`** — the 500 ms query table-scans the collection.
+- **No index on `outbox.status`** — the 500 ms query table-scans the collection. Planned: ATDD task T24.
 - **No optimistic locking on `StockItem`** — concurrent transactions on the same SKU can produce write conflicts; MongoDB will raise an error that the caller must handle/retry.
-- **No tests** — zero unit or integration tests exist.
+- **Domain errors return HTTP 500** — there is no `@ControllerAdvice` yet. The error contract is in `docs/atdd/design.md`.
+
+## Tests
+
+Run with `mvn test` from this directory. Docker must be running; the platform need not be.
+
+- **Unit** (`src/test/java/.../domain/StockItemTest`): `StockItem.reserve` rules, no Spring, well under 1 s.
+- **Integration**: `HandleOrderPlacedTest` (transaction, outbox, idempotency), `ListInventoryTest` (paging),
+  `KafkaEndToEndTest` (the Kafka pipeline). They implement `SharedContainers`, which starts one Mongo
+  (`MongoDBContainer.withReplicaSet()`) and one Redpanda per test run and wires them in with `@ServiceConnection`.
+  Each class carries `@DirtiesContext` so only one Spring context (with its Kafka listener and outbox poller) uses
+  the shared containers at a time. Don't add `@DynamicPropertySource` or per-class containers.
+- **Operational**: `ApiDocumentationTest`, `PrometheusMetricsTest`.
+- Image names come from `TestImages` only.
+
+## Images
+
+Release images are `ghcr.io/dafywinf/inventory-service:<version>`, built by CI after semantic-release tags a
+`feat`/`fix` merge (see the root README). Per-commit `sha-` images are ATDD task T04.
