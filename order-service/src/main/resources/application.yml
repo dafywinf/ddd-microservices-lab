@@ -23,7 +23,8 @@ app:
     orders: orders.v1
     inventory: inventory.v1
 
-# /actuator/info: the running version and Git commit (build-info and git.properties from the Maven build).
+# /actuator/info: the jar's version and Git commit (build-info and git.properties from the Maven build), plus
+# release.version on a released image (APP_VERSION, see ReleaseInfoContributor).
 # /actuator/prometheus: metrics, tagged with the application name, as in inventory-service.
 management:
   endpoints:

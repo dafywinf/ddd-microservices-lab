@@ -29,6 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: write   # push sha-<commit> to ghcr.io on main
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/order-service
     outputs:
       tests: ${{ steps.summary.outputs.headline }}
       report-url: ${{ steps.report-artifact.outputs.artifact-url }}
@@ -48,8 +51,45 @@ jobs:
         distribution: 'temurin'
         cache: maven
 
+    # The commit under test. On a PR this is the merge commit GitHub tests, so a PR's sha- image stays on the runner
+    - name: Commit
+      id: commit
+      run: |
+        echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+
+    # The jar is versioned 0.0.0-sha.<commit>, not 0.0.0-SNAPSHOT: it is the jar that ships if this commit is released.
+    # A release stamps its version on the image (APP_VERSION) instead of rebuilding; see the image job
     - name: Build and Test Order Service
-      run: mvn clean verify --batch-mode -ntp
+      env:
+        SHORT: ${{ steps.commit.outputs.short }}
+      run: mvn clean verify --batch-mode -ntp -Drevision="0.0.0-sha.$SHORT"
+
+    # An image of every commit, tagged sha-<commit>, from the jar the tests just ran against. ATDD component specs run
+    # against it (T11). Pushed on main only; a release promotes it to :<version> without rebuilding
+    - name: Build image sha-${{ steps.commit.outputs.short }}
+      env:
+        SHORT: ${{ steps.commit.outputs.short }}
+        SHA: ${{ steps.commit.outputs.sha }}
+      run: |
+        docker build -f docker/Dockerfile -t "$IMAGE:sha-$SHORT" \
+          --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+          --label org.opencontainers.image.revision="$SHA" \
+          --label org.opencontainers.image.version="0.0.0-sha.$SHORT" \
+          --label org.opencontainers.image.title=order-service \
+          .
+        docker image ls "$IMAGE"
+
+    - uses: docker/login-action@v4
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Push sha-${{ steps.commit.outputs.short }}
+      if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      run: docker push "$IMAGE:sha-${{ steps.commit.outputs.short }}"
 
     # Test reports, also when tests fail: a summary on the run page, and the Allure report as one HTML file under
     # the run's Artifacts. On main the raw results also go to the report job, which publishes them to GitHub Pages
@@ -165,8 +205,10 @@ jobs:
           SERVICE: order-service
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # After a release (or a manual rebuild): build the jar at the release tag with that version, then push the image
-  # to GHCR as :<version> (what the deploy repo and Renovate follow) and :sha-<commit> (look-up by commit)
+  # After a release (or a manual rebuild): promote the tested image of the release commit, sha-<commit>, to :<version>
+  # (what the deploy repo and Renovate follow). The jar isn't rebuilt: the version is stamped on top as APP_VERSION and
+  # the OCI version label, which add no filesystem layer, so :<version> runs exactly the bytes the build job tested.
+  # The app reports APP_VERSION in the Swagger title and /actuator/info (release.version)
   image:
     needs: [build, release]
     if: >-
@@ -186,36 +228,55 @@ jobs:
       - id: commit
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v6
-        with:
-          java-version: '25'
-          distribution: 'temurin'
-          cache: maven
-      # Tests already passed for this commit in the build job
-      - name: Package $VERSION
-        working-directory: ./order-service
-        run: mvn package --batch-mode -ntp -DskipTests -Drevision="$VERSION"
-      - uses: docker/setup-buildx-action@v4
+          echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+
+      # The build job pushed sha-<commit> for this commit on main. A release from before per-commit images (a manual
+      # rebuild) or one whose sha- image was deleted has none, so build it from the tag exactly as the build job would
+      - name: Find sha-${{ steps.commit.outputs.short }}
+        id: base
+        env:
+          SHORT: ${{ steps.commit.outputs.short }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:sha-$SHORT" > /dev/null 2>&1; then
+            echo "Promoting the existing $IMAGE:sha-$SHORT"
+          else
+            echo "No $IMAGE:sha-$SHORT; building it from the tag"
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v6
+        if: steps.base.outputs.missing == 'true'
         with:
-          context: ./order-service
-          file: ./order-service/docker/Dockerfile
-          push: true
-          tags: |
-            ${{ env.IMAGE }}:${{ env.VERSION }}
-            ${{ env.IMAGE }}:sha-${{ steps.commit.outputs.short }}
-          # source links the package to this repo in GHCR; revision is the exact commit the image was built from
-          labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
-            org.opencontainers.image.version=${{ env.VERSION }}
-            org.opencontainers.image.title=order-service
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      - name: Build and push sha-${{ steps.commit.outputs.short }} (tests already passed for this commit)
+        if: steps.base.outputs.missing == 'true'
+        working-directory: ./order-service
+        env:
+          SHORT: ${{ steps.commit.outputs.short }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          mvn package --batch-mode -ntp -DskipTests -Drevision="0.0.0-sha.$SHORT"
+          docker build -f docker/Dockerfile -t "$IMAGE:sha-$SHORT" \
+            --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+            --label org.opencontainers.image.revision="$SHA" \
+            --label org.opencontainers.image.version="0.0.0-sha.$SHORT" \
+            --label org.opencontainers.image.title=order-service \
+            .
+          docker push "$IMAGE:sha-$SHORT"
+
+      - name: Promote sha-${{ steps.commit.outputs.short }} to $VERSION
+        env:
+          SHORT: ${{ steps.commit.outputs.short }}
+        run: |
+          printf 'FROM %s\nENV APP_VERSION=%s\nLABEL org.opencontainers.image.version=%s\n' \
+            "$IMAGE:sha-$SHORT" "$VERSION" "$VERSION" | docker build -t "$IMAGE:$VERSION" -
+          docker push "$IMAGE:$VERSION"
       # Continuous delivery without waiting for Renovate's schedule: ask Mend to run on the deploy repo now that the
       # image exists. Only on a release from main; never fails the job (Renovate's schedule is the fallback).
       - name: Ask Renovate to pick up order-service $VERSION
