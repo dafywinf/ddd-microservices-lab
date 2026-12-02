@@ -153,8 +153,10 @@ been unmaintained since 2024.)
 ### 3.4 The git tag is the only record of the version
 
 Nothing is committed back to `main`: the poms say `<version>${revision}</version>` with `revision` defaulting to
-`0.0.0-SNAPSHOT`. The release build passes the version in (`mvn package -Drevision=1.4.1`). This avoids release
-commits on `main`, a token allowed to push to `main`, and two places that could disagree about the version.
+`0.0.0-SNAPSHOT`. CI builds every commit's jar as `0.0.0-sha.<commit>` (`mvn verify -Drevision=0.0.0-sha.abc1234`),
+before anyone knows whether it will be released. A release doesn't rebuild that jar: it stamps the version onto the
+tested image as `APP_VERSION` (section 4). This avoids release commits on `main`, a token allowed to push to `main`,
+and two places that could disagree about the version.
 
 ### 3.5 Where this runs
 
@@ -162,9 +164,9 @@ Each service's workflow (`order-service-ci.yml`, `inventory-service-ci.yml`) has
 
 | Job | Runs on | Does |
 |---|---|---|
-| `build` | every push and PR touching the service | `mvn clean verify`: all unit and Testcontainers tests |
+| `build` | every push and PR touching the service | `mvn clean verify`: all unit and Testcontainers tests; then `docker build` of image `sha-<commit>`, pushed to GHCR on `main` only |
 | `release` | `main` only, after `build` passes | `npx semantic-release` with `SERVICE=<folder>`; outputs the new version, if any |
-| `image` | after `release`, only if it released (or a manual rebuild) | See step 2 |
+| `image` | after `release`, only if it released (or a manual rebuild) | Promotes `sha-<commit>` to `:<version>`; see step 2 |
 
 On PRs and other branches, `release` and `image` show as **skipping**. Releases for one service run one at a time
 (`concurrency`), so two quick merges cannot claim the same version.
@@ -176,17 +178,21 @@ On PRs and other branches, `release` and `image` show as **skipping**. Releases 
 The tag names the code; the **image** is the runnable thing. Kubernetes cannot run a git tag, and Renovate and Argo CD
 only ever look at the registry.
 
-The `image` job:
+Every commit already has an image: the `build` job builds `sha-<commit>` from the jar its tests ran against, and on
+`main` pushes it to GHCR. The `image` job **promotes** that image rather than rebuilding it, so SIT runs exactly the
+bytes that were tested (and, from ATDD task T11, that the component specs passed). It:
 
-1. checks out **the release tag**, not the tip of `main` (another merge may have landed meanwhile);
-2. runs `mvn package -DskipTests -Drevision=<version>` (the tests passed for this commit in `build`), giving
-   `order-service-1.4.1.jar` with `Implementation-Version: 1.4.1`;
-3. builds `<service>/docker/Dockerfile` (`eclipse-temurin:25-jre`, the same JDK as CI and local builds);
-4. pushes two tags of **the same image**:
-   - `ghcr.io/dafywinf/order-service:1.4.1`: the one the deploy repo and Renovate use;
-   - `ghcr.io/dafywinf/order-service:sha-abc1234`: look-up by commit;
-5. labels it (OCI annotations): `org.opencontainers.image.version`, `.revision` (full commit hash), `.source` (this
-   repository, which also links the GHCR package to it).
+1. checks out **the release tag**, not the tip of `main` (another merge may have landed meanwhile), to find its commit;
+2. looks for `ghcr.io/dafywinf/order-service:sha-abc1234`. If it's missing (a release from before per-commit images,
+   or a deleted image), it builds and pushes it from the tag exactly as `build` would;
+3. builds a two-line image on top of it, `FROM …:sha-abc1234` plus `ENV APP_VERSION=1.4.1` and the
+   `org.opencontainers.image.version` label. `ENV` and `LABEL` change only the image config, not any filesystem layer;
+4. pushes it as `ghcr.io/dafywinf/order-service:1.4.1`, the tag the deploy repo and Renovate use.
+
+The labels `.revision` (full commit hash), `.source` (this repository, which also links the GHCR package to it) and
+`.title` come from the `sha-` image unchanged. The jar inside still says `0.0.0-sha.abc1234`: `/actuator/info` shows
+that as `build.version` next to `release.version: 1.4.1`, and the Swagger title shows `1.4.1` (both read
+`APP_VERSION`). The two tags have different digests but identical layers; the `revision` label ties them together.
 
 **Why it is a job in the same workflow run, not a separate workflow triggered by the tag:** anything a workflow does
 with its built-in `GITHUB_TOKEN`, including pushing a tag, deliberately does not trigger other workflows (to prevent
@@ -195,6 +201,8 @@ loops). The `release` job passes the version to `image` through a job output ins
 **Why the version is not in the image tag twice, e.g. `1.4.1-abc1234`:** in SemVer a hyphen marks a *pre-release*
 (`1.4.1-abc1234` sorts *before* `1.4.1`), and Renovate treats a Docker tag's hyphen suffix as a fixed flavour, so it
 would never offer the next release. The commit is recorded in the `sha-` tag and the `revision` label instead.
+That's also why an unreleased image's version is `0.0.0-sha.abc1234` inside the jar but never an image tag Renovate
+follows: only `sha-…` and plain `X.Y.Z` tags are pushed.
 (SemVer's place for build data is `+abc1234`, but Docker tags cannot contain `+`.)
 
 ---
@@ -272,11 +280,12 @@ sequenceDiagram
     GA-->>GH: green
     Dev->>GH: squash-merge
     GH->>GA: push to main
-    GA->>GA: build: mvn verify (tests)
+    GA->>GA: build: mvn verify (tests), docker build
+    GA->>REG: push order-service:sha-abc1234
     GA->>GA: release: semantic-release (order-service)
     GA->>GH: tag order-service-v1.4.1 + GitHub Release
-    GA->>GA: image: mvn package -Drevision=1.4.1, docker build
-    GA->>REG: push order-service:1.4.1, :sha-abc1234
+    GA->>GA: image: FROM sha-abc1234 + ENV APP_VERSION=1.4.1
+    GA->>REG: push order-service:1.4.1 (same layers)
     Note over REN: next Renovate run<br/>(every few hours)
     REN->>REG: list tags of order-service
     REN->>DEP: PR: image.tag 1.4.1@sha256:…
@@ -442,8 +451,9 @@ Every release must come from a commit. If you need a release (for example to pic
 ### Rebuild the image of an existing release
 
 GitHub → Actions → *Order Service CI* (or *Inventory Service CI*) → **Run workflow**, version `1.4.1`. It checks out
-tag `order-service-v1.4.1`, builds and pushes the image again. Releases before 1.1.0 cannot be rebuilt (their tags
-predate the Dockerfile and the `${revision}` version).
+tag `order-service-v1.4.1` and promotes that commit's `sha-` image to `:1.4.1` again, building the `sha-` image from
+the tag first if it no longer exists. Releases before 1.1.0 cannot be rebuilt (their tags predate the Dockerfile and
+the `${revision}` version).
 
 ### Deploy a release to SIT now
 

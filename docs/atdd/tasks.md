@@ -68,6 +68,7 @@ Sessions by role:
 - **Done when:** the new tests run in under 1 s per service and cover every rule listed.
 
 ### T04: Build an image for every commit
+- **Decision (Dec 2, 2026):** the proposed option: stamp `APP_VERSION` at promotion. Implemented in this task.
 - **Session:** implementer · **Depends on:** none
 - **Do:**
   - In both service CI workflows, run `docker build` after `mvn verify` in the `build` job,
