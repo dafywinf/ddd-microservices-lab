@@ -91,7 +91,7 @@ class KafkaEndToEndTest implements SharedContainers {
     }
 
     @Test
-    @Story("Successful Order Placement End-to-End")
+    @Story("Successful order placement end-to-end")
     @Description("Verifies that placing an order flows through to Kafka, emitting an OrderPlaced event on the orders topic, and all outbox messages become SENT.")
     void whenOrderIsPlaced_orderPlacedEventAppearsOnOrdersTopic() throws Exception {
         var orderId = createAndPlaceOrder("SKU-A", 2, "SKU-B", 1);
@@ -106,7 +106,7 @@ class KafkaEndToEndTest implements SharedContainers {
     }
 
     @Test
-    @Story("Order Confirmed After Stock Reserved End-to-End")
+    @Story("Order confirmed after stock reserved end-to-end")
     @Description("Verifies that when a StockReserved event arrives on the inventory topic, the order transitions from PLACED to CONFIRMED.")
     void whenStockReservedArrivesOnKafka_orderBecomesConfirmed() throws Exception {
         var orderId = createAndPlaceOrder("SKU-A", 2);
@@ -122,7 +122,7 @@ class KafkaEndToEndTest implements SharedContainers {
     }
 
     @Test
-    @Story("Order Rejected After Stock Reservation Failed End-to-End")
+    @Story("Order rejected after stock reservation failed end-to-end")
     @Description("Verifies that when a StockReservationFailed event arrives on the inventory topic, the order transitions from PLACED to REJECTED.")
     void whenStockReservationFailedArrivesOnKafka_orderBecomesRejected() throws Exception {
         var orderId = createAndPlaceOrder("SKU-A", 99);

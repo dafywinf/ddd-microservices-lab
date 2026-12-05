@@ -52,7 +52,7 @@ class ListInventoryTest implements SharedContainers {
     }
 
     @Test
-    @Story("Paging Through Stock")
+    @Story("Paging through stock")
     @Description("Seeds 25 SKUs in random order and reads them 10 at a time: 3 pages of 10, 10 and 5, sorted by SKU, each SKU exactly once.")
     void pagesThroughAllStockBySku() {
         var skus = seedSkus(25);
@@ -72,7 +72,7 @@ class ListInventoryTest implements SharedContainers {
     }
 
     @Test
-    @Story("Stock Levels Listed")
+    @Story("Stock levels listed")
     @Description("Each item shows its SKU with the available and reserved quantities.")
     void itemsShowAvailableAndReservedStock() {
         service.seed("SKU-LIST", 7);
@@ -85,7 +85,7 @@ class ListInventoryTest implements SharedContainers {
     }
 
     @Test
-    @Story("Paging Defaults")
+    @Story("Paging defaults")
     @Description("Without parameters, GET /inventory returns the first page with up to 20 items.")
     void defaultsToFirstPageOfTwenty() {
         seedSkus(3);
@@ -98,7 +98,7 @@ class ListInventoryTest implements SharedContainers {
     }
 
     @Test
-    @Story("Paging Beyond The Last Page")
+    @Story("Paging beyond the last page")
     @Description("A page after the last one is empty but still reports the totals.")
     void pageAfterTheLastIsEmpty() {
         seedSkus(3);
@@ -110,7 +110,7 @@ class ListInventoryTest implements SharedContainers {
     }
 
     @Test
-    @Story("Invalid Paging Rejected")
+    @Story("Invalid paging rejected")
     @Description("A negative page, or a size outside 1-100, is rejected with HTTP 400.")
     void invalidPagingIsRejected() {
         assertThat(status("/inventory?page=-1")).isEqualTo(400);

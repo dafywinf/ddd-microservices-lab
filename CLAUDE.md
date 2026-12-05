@@ -56,6 +56,11 @@ docker compose -f platform/platform.yml down -v   # stop and wipe
   automatically. Label every new test class with `@Epic`/`@Feature` and each test with `@Story`, reusing the existing
   epic names ("Order Management", "Inventory Management", "Observability"), so the reports group by behaviour.
   Longer scenarios also get `@Description` and `@Step` helpers, as `KafkaEndToEndTest` does.
+- **Allure names must match exactly.** Allure groups by the exact string, so a different case or wording splits one
+  behaviour into two entries in the reports. Follow the spec repo's style: `@Epic` and `@Feature` in Title Case
+  ("Inventory Management", "Stock Queries"), `@Story` in sentence case ("Look up stock by SKU"), keeping acronyms and
+  names as written (SKU, REST, JVM, Swagger UI). When a test covers the same behaviour as an acceptance spec, copy the
+  spec's `@Epic`, `@Feature` and `@Story` names character for character.
 
 ## Stack
 

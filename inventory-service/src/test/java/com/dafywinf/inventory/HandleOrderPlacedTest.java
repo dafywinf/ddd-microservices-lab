@@ -46,7 +46,7 @@ class HandleOrderPlacedTest implements SharedContainers {
     }
 
     @Test
-    @Story("Reserve Stock Successfully")
+    @Story("Reserve stock successfully")
     @Description("Validates that an order with fully available SKUs successfully deducts stock, increments reserved count, and creates a pending outbox event.")
     void whenAllItemsAreInStock_stockIsReservedAndStockReservedOutboxMessageIsCreated() throws Exception {
         stockRepo.saveAll(List.of(
@@ -78,7 +78,7 @@ class HandleOrderPlacedTest implements SharedContainers {
     }
 
     @Test
-    @Story("Reject Order Due to Insufficient Stock")
+    @Story("Reject order due to insufficient stock")
     @Description("Validates all-or-nothing semantics: if one item in the order lacks stock, the entire transaction is rejected and no partial stock is written.")
     void whenOneItemHasInsufficientStock_noStockIsWrittenAndStockReservationFailedOutboxMessageIsCreated() throws Exception {
         stockRepo.saveAll(List.of(
@@ -109,7 +109,7 @@ class HandleOrderPlacedTest implements SharedContainers {
     }
 
     @Test
-    @Story("Reject Order Due to Unknown SKU")
+    @Story("Reject order due to unknown SKU")
     @Description("Validates that requesting a non-existent product fails the reservation entirely.")
     void whenSkuDoesNotExist_stockReservationFailedOutboxMessageIsCreated() throws Exception {
         stockRepo.save(new StockItem("SKU-A", 10));
@@ -126,7 +126,7 @@ class HandleOrderPlacedTest implements SharedContainers {
     }
 
     @Test
-    @Story("Idempotent Event Processing")
+    @Story("Idempotent event processing")
     @Description("Validates that if Kafka delivers the exact same event multiple times, the business logic only executes exactly once.")
     void whenSameEventArrivesMoreThanOnce_onlyTheFirstDeliveryIsProcessed() throws Exception {
         stockRepo.save(new StockItem("SKU-A", 10));

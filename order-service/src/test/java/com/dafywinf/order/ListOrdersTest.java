@@ -51,7 +51,7 @@ class ListOrdersTest implements SharedContainers {
     }
 
     @Test
-    @Story("Paging Through Orders")
+    @Story("Paging through orders")
     @Description("Creates 25 orders and reads them 10 at a time: 3 pages of 10, 10 and 5, newest first, each order exactly once.")
     void pagesThroughAllOrdersNewestFirst() throws InterruptedException {
         var created = createOrders(25);
@@ -71,7 +71,7 @@ class ListOrdersTest implements SharedContainers {
     }
 
     @Test
-    @Story("Paging Defaults")
+    @Story("Paging defaults")
     @Description("Without parameters, GET /orders returns the first page with up to 20 orders.")
     void defaultsToFirstPageOfTwenty() throws InterruptedException {
         createOrders(3);
@@ -85,7 +85,7 @@ class ListOrdersTest implements SharedContainers {
     }
 
     @Test
-    @Story("Paging Beyond The Last Page")
+    @Story("Paging beyond the last page")
     @Description("A page after the last one is empty but still reports the totals.")
     void pageAfterTheLastIsEmpty() throws InterruptedException {
         createOrders(3);
@@ -97,7 +97,7 @@ class ListOrdersTest implements SharedContainers {
     }
 
     @Test
-    @Story("Invalid Paging Rejected")
+    @Story("Invalid paging rejected")
     @Description("A negative page, or a size outside 1-100, is rejected with HTTP 400.")
     void invalidPagingIsRejected() {
         assertThat(status("/orders?page=-1")).isEqualTo(400);

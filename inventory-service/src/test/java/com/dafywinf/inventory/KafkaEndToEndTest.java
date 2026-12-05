@@ -89,7 +89,7 @@ class KafkaEndToEndTest implements SharedContainers {
     }
 
     @Test
-    @Story("Successful Stock Reservation End-to-End")
+    @Story("Successful stock reservation end-to-end")
     @Description("Verifies that placing an order with sufficient stock flows through Kafka, updates Mongo, and emits a StockReserved event.")
     void whenOrderPlacedWithSufficientStock_stockReservedMessageAppearsOnInventoryTopic() throws Exception {
         seedInventory(List.of(new StockItem("SKU-A", 10), new StockItem("SKU-B", 5)));
@@ -113,7 +113,7 @@ class KafkaEndToEndTest implements SharedContainers {
     }
 
     @Test
-    @Story("Insufficient Stock End-to-End")
+    @Story("Insufficient stock end-to-end")
     @Description("Verifies that placing an order without sufficient stock emits a StockReservationFailed event and rolls back DB changes.")
     void whenOrderPlacedWithInsufficientStock_stockReservationFailedMessageAppearsOnInventoryTopic() throws Exception {
         seedInventory(List.of(new StockItem("SKU-A", 1)));
