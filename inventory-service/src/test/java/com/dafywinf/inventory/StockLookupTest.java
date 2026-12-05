@@ -53,7 +53,7 @@ class StockLookupTest implements SharedContainers {
     }
 
     @Test
-    @Story("Look Up Stock By SKU")
+    @Story("Look up stock by SKU")
     @Description("A seeded SKU looked up by itself returns 200 with its SKU, available and reserved stock.")
     void seededSkuCanBeLookedUp() {
         seed("SKU-A", 10);
@@ -66,7 +66,7 @@ class StockLookupTest implements SharedContainers {
     }
 
     @Test
-    @Story("Lookup Shows Reserved Stock")
+    @Story("Look up stock by SKU")
     @Description("After an OrderPlaced reserves 2 of 10, the lookup shows 8 available and 2 reserved.")
     void lookupShowsReservedStock() throws Exception {
         seed("SKU-A", 10);
@@ -79,7 +79,7 @@ class StockLookupTest implements SharedContainers {
     }
 
     @Test
-    @Story("Unknown SKU Not Found")
+    @Story("Look up stock by SKU")
     @Description("An unknown SKU is a 404 application/problem+json with code SKU_NOT_FOUND.")
     void unknownSkuIsNotFound() {
         var response = send("/inventory/SKU-Z");

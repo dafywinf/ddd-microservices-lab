@@ -37,7 +37,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
-    @Story("Unknown SKU Not Found")
+    @Story("Look up stock by SKU")
     @Description("An unknown SKU is a 404 application/problem+json with code SKU_NOT_FOUND.")
     void unknownSkuIsProblemDetailWithCode() throws Exception {
         when(stock.findById("SKU-Z")).thenReturn(Optional.empty());
@@ -51,7 +51,7 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
-    @Story("Look Up Stock By SKU")
+    @Story("Look up stock by SKU")
     @Description("A known SKU is a 200 with sku, available and reserved.")
     void knownSkuReturnsItsLevels() throws Exception {
         when(stock.findById("SKU-A")).thenReturn(Optional.of(new StockItem("SKU-A", 10)));
