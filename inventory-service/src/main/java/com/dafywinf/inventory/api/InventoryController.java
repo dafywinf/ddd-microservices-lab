@@ -1,13 +1,18 @@
 package com.dafywinf.inventory.api;
 
 import com.dafywinf.inventory.app.InventoryApplicationService;
+import com.dafywinf.inventory.domain.SkuNotFoundException;
 import com.dafywinf.inventory.domain.StockItem;
 import com.dafywinf.inventory.domain.StockItemRepository;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -49,6 +54,15 @@ public class InventoryController {
         // The SKU is the id, so it is unique: the order is stable and no item appears on two pages
         var result = stock.findAll(PageRequest.of(page, size, Sort.by("sku")));
         return new InventoryPage(result.getContent(), page, size, result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Operation(summary = "Look up the stock for one SKU")
+    @ApiResponse(responseCode = "200", description = "The SKU's available and reserved stock")
+    @ApiResponse(responseCode = "404", description = "Unknown SKU (code SKU_NOT_FOUND)",
+            content = @Content(mediaType = "application/problem+json", schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping("/{sku}")
+    public StockItem lookUp(@PathVariable String sku) {
+        return stock.findById(sku).orElseThrow(() -> new SkuNotFoundException(sku));
     }
 
     public record SeedRequest(String sku, int available) {}
