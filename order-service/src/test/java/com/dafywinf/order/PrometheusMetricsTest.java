@@ -33,7 +33,7 @@ class PrometheusMetricsTest implements SharedContainers {
     int port;
 
     @Test
-    @Story("Prometheus Endpoint Availability")
+    @Story("Prometheus endpoint availability")
     @Description("Verifies that /actuator/prometheus returns HTTP 200 with a non-empty body.")
     void prometheusEndpointIsReachableAndReturns200() {
         var body = fetchPrometheusBody();
@@ -41,7 +41,7 @@ class PrometheusMetricsTest implements SharedContainers {
     }
 
     @Test
-    @Story("JVM Metrics Exposed")
+    @Story("JVM metrics exposed")
     @Description("Verifies that standard JVM memory, thread, and class-loading metrics are present in the scrape output.")
     void prometheusEndpointExposesJvmMetrics() {
         var body = fetchPrometheusBody();
@@ -52,7 +52,7 @@ class PrometheusMetricsTest implements SharedContainers {
     }
 
     @Test
-    @Story("Process Metrics Exposed")
+    @Story("Process metrics exposed")
     @Description("Verifies that process uptime and CPU usage metrics are present in the Prometheus scrape output.")
     void prometheusEndpointExposesProcessMetrics() {
         var body = fetchPrometheusBody();
@@ -61,7 +61,7 @@ class PrometheusMetricsTest implements SharedContainers {
     }
 
     @Test
-    @Story("System Metrics Exposed")
+    @Story("System metrics exposed")
     @Description("Verifies that system-level CPU usage is present in the Prometheus scrape output.")
     void prometheusEndpointExposesSystemMetrics() {
         var body = fetchPrometheusBody();
@@ -69,7 +69,7 @@ class PrometheusMetricsTest implements SharedContainers {
     }
 
     @Test
-    @Story("Application Tag Applied")
+    @Story("Application tag applied")
     @Description("Verifies that Prometheus metrics carry the 'application' tag set to 'order-service', as configured in application.yml.")
     void prometheusMetricsIncludeApplicationTag() {
         var body = fetchPrometheusBody();

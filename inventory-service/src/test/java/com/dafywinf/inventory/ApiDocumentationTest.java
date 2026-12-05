@@ -36,7 +36,7 @@ class ApiDocumentationTest implements SharedContainers {
     int port;
 
     @Test
-    @Story("OpenAPI Document Published")
+    @Story("OpenAPI document published")
     @Description("Verifies that /v3/api-docs returns an OpenAPI 3 document titled 'Inventory Service'.")
     void openApiDocumentIsPublished() {
         var doc = fetchApiDocs();
@@ -46,7 +46,7 @@ class ApiDocumentationTest implements SharedContainers {
     }
 
     @Test
-    @Story("REST Endpoints Documented")
+    @Story("REST endpoints documented")
     @Description("Verifies that every endpoint of the Inventory controller appears in the OpenAPI document.")
     void restEndpointsAreDocumented() {
         var paths = fetchApiDocs().path("paths");
@@ -58,7 +58,7 @@ class ApiDocumentationTest implements SharedContainers {
     }
 
     @Test
-    @Story("Stock Listing Documented")
+    @Story("Stock listing documented")
     @Description("Verifies that GET /inventory is documented with its page and size query parameters.")
     void stockListingIsDocumented() {
         var listStock = fetchApiDocs().path("paths").path("/inventory").path("get");
@@ -69,7 +69,7 @@ class ApiDocumentationTest implements SharedContainers {
     }
 
     @Test
-    @Story("Swagger UI Available")
+    @Story("Swagger UI available")
     @Description("Verifies that /swagger-ui.html leads to the Swagger UI page.")
     void swaggerUiIsServed() {
         var response = get("/swagger-ui.html");
@@ -77,7 +77,7 @@ class ApiDocumentationTest implements SharedContainers {
     }
 
     @Test
-    @Story("Swagger UI at the Service Root")
+    @Story("Swagger UI at the service root")
     @Description("Verifies that the service root (/) redirects to the Swagger UI page.")
     void serviceRootOpensSwaggerUi() {
         var response = get("/");
@@ -86,7 +86,7 @@ class ApiDocumentationTest implements SharedContainers {
     }
 
     @Test
-    @Story("Running Version Published")
+    @Story("Running version published")
     @Description("Verifies that /actuator/info reports the build version and the Git commit the service was built from.")
     void runningVersionIsPublished() {
         var info = MAPPER.readTree(get("/actuator/info").body());

@@ -54,7 +54,7 @@ class PlaceOrderTest implements SharedContainers {
     }
 
     @Test
-    @Story("Place Order Successfully")
+    @Story("Place order successfully")
     @Description("Validates that placing a draft order with lines transitions it to PLACED status and creates a pending OrderPlaced outbox event.")
     void whenOrderWithLinesIsPlaced_orderIsPlacedAndOrderPlacedOutboxMessageIsCreated() {
         String orderId = service.createDraft();
@@ -74,7 +74,7 @@ class PlaceOrderTest implements SharedContainers {
     }
 
     @Test
-    @Story("Confirm Order on Stock Reserved")
+    @Story("Confirm order on stock reserved")
     @Description("Validates that receiving a StockReserved inventory event transitions a placed order to CONFIRMED status and records the event for idempotency.")
     void whenStockIsReserved_orderIsConfirmed() throws Exception {
         String orderId = service.createDraft();
@@ -92,7 +92,7 @@ class PlaceOrderTest implements SharedContainers {
     }
 
     @Test
-    @Story("Reject Order on Stock Reservation Failed")
+    @Story("Reject order on stock reservation failed")
     @Description("Validates that receiving a StockReservationFailed inventory event transitions a placed order to REJECTED status.")
     void whenStockReservationFails_orderIsRejected() throws Exception {
         String orderId = service.createDraft();
@@ -110,7 +110,7 @@ class PlaceOrderTest implements SharedContainers {
     }
 
     @Test
-    @Story("Idempotent Inventory Event Processing")
+    @Story("Idempotent inventory event processing")
     @Description("Validates that if the same inventory event is delivered more than once, the order state transition only happens once.")
     void whenSameInventoryEventArrivesMoreThanOnce_onlyFirstDeliveryIsProcessed() throws Exception {
         String orderId = service.createDraft();
