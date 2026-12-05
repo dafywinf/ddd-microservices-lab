@@ -3,8 +3,11 @@ name: PR title
 # PRs are squash-merged with the PR title as the commit message, and semantic-release versions each service from
 # those messages. So the title must be a Conventional Commit: fix: -> patch release, feat: -> minor, feat!: -> major,
 # chore:/docs:/ci:/test:/refactor: -> no release
+#
+# It runs on pull_request, not pull_request_target: GitHub restricts pull_request_target on public repositories by
+# default, and this check only reads the PR title, so it needs neither secrets nor a write token
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
