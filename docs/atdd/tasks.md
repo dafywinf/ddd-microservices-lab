@@ -54,7 +54,7 @@ Sessions by role:
   Follow-up for the deploy session: remove the duplicate `SPRING_DATA_MONGODB_URI` env and
   its comment from `environments/sit/order-service.yaml`.
 
-### T03: Unit tests for domain rules
+### T03: Unit tests for domain rules (done, #39)
 - **Session:** implementer · **Depends on:** none
 - **Do:** Add pure JUnit tests (no Spring) for:
   - the `Order` state machine: draft → placed → confirmed/rejected, lines only on DRAFT,
@@ -67,7 +67,7 @@ Sessions by role:
   today, and storing it is T15's red spec.
 - **Done when:** the new tests run in under 1 s per service and cover every rule listed.
 
-### T04: Build an image for every commit
+### T04: Build an image for every commit (done, #41)
 - **Decision (Dec 2, 2026):** the proposed option: stamp `APP_VERSION` at promotion. Implemented in this task.
 - **Session:** implementer · **Depends on:** none
 - **Do:**
@@ -108,7 +108,7 @@ Sessions by role:
   `ghcr.io/dafywinf/<service>:sha-<shortsha>` exactly once. A release promotes that image
   to `:<version>` without running `mvn package` again.
 
-### T05: Agent housekeeping in the service repo (you + implementer)
+### T05: Agent housekeeping in the service repo (you + implementer) (done, #40)
 - **Session:** implementer · **Depends on:** T01
 - **Do:**
   - Add a root `CLAUDE.md` describing the implementer role: it can't edit specs, makes
@@ -132,7 +132,7 @@ Sessions by role:
 
 ## Phase 2: Spec repo and inventory specs
 
-### T06: Create the spec repo skeleton (you + builder)
+### T06: Create the spec repo skeleton (you + builder) (done, spec repo #1)
 - **Session:** builder · **Depends on:** none (you create the empty repo first)
 - **Do:**
   - Create the Maven project (Java 25, JUnit 5, Testcontainers 2.x, Allure, Awaitility).
