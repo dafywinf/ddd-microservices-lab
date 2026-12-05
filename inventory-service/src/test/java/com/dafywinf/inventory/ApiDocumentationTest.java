@@ -50,7 +50,7 @@ class ApiDocumentationTest implements SharedContainers {
     @Description("Verifies that every endpoint of the Inventory controller appears in the OpenAPI document.")
     void restEndpointsAreDocumented() {
         var paths = fetchApiDocs().path("paths");
-        for (var path : new String[] {"/inventory", "/inventory/seed"}) {
+        for (var path : new String[] {"/inventory", "/inventory/seed", "/inventory/{sku}"}) {
             assertThat(paths.has(path))
                     .as("Expected path '%s' in /v3/api-docs", path)
                     .isTrue();

@@ -164,15 +164,18 @@ Domain exceptions (`IllegalArgumentException`, `IllegalStateException`) are caug
 - **Blocking `.get()` in `OutboxPublisher`** — synchronous Kafka send blocks the scheduler thread.
 - **No index on `outbox.status`** — the 500 ms query table-scans the collection. Planned: ATDD task T24.
 - **No optimistic locking on `StockItem`** — concurrent transactions on the same SKU can produce write conflicts; MongoDB will raise an error that the caller must handle/retry.
-- **Domain errors return HTTP 500** — there is no `@ControllerAdvice` yet. The error contract is in `docs/atdd/design.md`.
+- **Most errors don't follow the error contract yet** — `ApiExceptionHandler` maps only `SkuNotFoundException` (404
+  `SKU_NOT_FOUND`); other errors keep Spring's default responses. The error contract is in `docs/atdd/design.md`.
 
 ## Tests
 
 Run with `mvn test` from this directory. Docker must be running; the platform need not be.
 
 - **Unit** (`src/test/java/.../domain/StockItemTest`): `StockItem.reserve` rules, no Spring, well under 1 s.
+- **Web layer** (`src/test/java/.../api/ApiExceptionHandlerTest`): controller and advice on standalone MockMvc, no Spring
+  context.
 - **Integration**: `HandleOrderPlacedTest` (transaction, outbox, idempotency), `ListInventoryTest` (paging),
-  `KafkaEndToEndTest` (the Kafka pipeline). They implement `SharedContainers`, which starts one Mongo
+  `StockLookupTest` (`GET /inventory/{sku}`), `KafkaEndToEndTest` (the Kafka pipeline). They implement `SharedContainers`, which starts one Mongo
   (`MongoDBContainer.withReplicaSet()`) and one Redpanda per test run and wires them in with `@ServiceConnection`.
   Each class carries `@DirtiesContext` so only one Spring context (with its Kafka listener and outbox poller) uses
   the shared containers at a time. Don't add `@DynamicPropertySource` or per-class containers.
