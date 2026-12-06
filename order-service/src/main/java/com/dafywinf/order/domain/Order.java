@@ -20,6 +20,12 @@ public class Order {
 
     private List<OrderLine> lines = new ArrayList<>();
 
+    /** Why inventory-service refused the order, for example INSUFFICIENT_STOCK; set when REJECTED (T15). */
+    private String reasonCode;
+
+    /** The SKU of the line that was refused; set when REJECTED (T15). */
+    private String rejectedSku;
+
     protected Order() {}
 
     public static Order draft() {
@@ -47,13 +53,21 @@ public class Order {
         status = OrderStatus.CONFIRMED;
     }
 
-    public void reject(String reason) {
+    /**
+     * {@code reasonCode} and {@code rejectedSku} come from inventory-service's {@code StockReservationFailed}; either may
+     * be null if the sender doesn't provide it.
+     */
+    public void reject(String reasonCode, String rejectedSku) {
         if (status != OrderStatus.PLACED) throw new IllegalStateException("only PLACED orders can be rejected");
         status = OrderStatus.REJECTED;
+        this.reasonCode = reasonCode;
+        this.rejectedSku = rejectedSku;
     }
 
     public String getId() { return id; }
     public OrderStatus getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }
     public List<OrderLine> getLines() { return List.copyOf(lines); }
+    public String getReasonCode() { return reasonCode; }
+    public String getRejectedSku() { return rejectedSku; }
 }

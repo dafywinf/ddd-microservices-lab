@@ -32,10 +32,14 @@ contract". `Order` throws domain exceptions (`OrderNotDraftException`, `EmptyOrd
 `VALIDATION_FAILED`. Every other framework 400 (unreadable body, bad paging) also gets `VALIDATION_FAILED`. Add a new
 refusal as a domain exception plus a handler there, with a test in `api/ApiExceptionHandlerTest`.
 
+## Rejection reason (T15)
+
+`StockReservationFailed` carries `reasonCode` and `sku`; `Order.reject(reasonCode, rejectedSku)` stores them and
+`GET /orders/{id}` returns them as `reasonCode` and `rejectedSku` (the field names the acceptance specs read). An
+older inventory-service that doesn't send them still rejects the order, with both null.
+
 ## Known gaps (each is planned work; don't fix one outside its task)
 
-- **The rejection reason is discarded**: `Order.reject(reason)` ignores its argument and `GET /orders/{id}` has no
-  reason. T15.
 - **Outcome events can be lost**: `InventoryEventsListener` saves the `ProcessedEvent` before applying the outcome,
   outside one transaction, so a failure after the save drops the event. T23.
 - **`FAILED` outbox rows are never retried** and there is no index on `outbox.status`. T24.

@@ -1,5 +1,6 @@
 package com.dafywinf.inventory.app;
 
+import com.dafywinf.inventory.domain.ReservationFailedException;
 import com.dafywinf.inventory.domain.StockItem;
 import com.dafywinf.inventory.domain.StockItemRepository;
 import com.dafywinf.inventory.events.Events;
@@ -50,22 +51,25 @@ public class InventoryApplicationService {
      * All three writes — idempotency mark, stock reservations, and outbox message —
      * either commit together or roll back together.
      *
-     * Domain failures (unknown SKU, insufficient stock) are caught inside the
-     * transaction so a StockReservationFailed outbox message is committed instead;
-     * no stock changes are written because saveAll() is never reached.
+     * Domain failures (ReservationFailedException: unknown SKU, insufficient stock,
+     * invalid quantity) are caught inside the transaction so a StockReservationFailed
+     * outbox message, with its reasonCode and sku, is committed instead; no stock
+     * changes are written because saveAll() is never reached. Any other exception
+     * rolls the whole transaction back, so the event is redelivered.
      */
     @Transactional
     public void handleOrderPlaced(Events.OrderPlaced evt) throws Exception {
         if (processed.existsById(evt.eventId())) return;
         processed.save(new ProcessedEvent(evt.eventId()));
 
+        // Every reply names the OrderPlaced it answers (causationId), so a reader can tell it from a reply to another delivery
         try {
             reserveAll(evt.items());
-            var ok = new Events.StockReserved(UUID.randomUUID().toString(), Instant.now(), evt.orderId());
+            var ok = new Events.StockReserved(UUID.randomUUID().toString(), Instant.now(), evt.orderId(), evt.eventId());
             outbox.save(new OutboxMessage(evt.orderId(), inventoryTopic, "StockReserved", mapper.writeValueAsString(ok)));
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            var fail = new Events.StockReservationFailed(
-                    UUID.randomUUID().toString(), Instant.now(), evt.orderId(), e.getMessage());
+        } catch (ReservationFailedException e) {
+            var fail = new Events.StockReservationFailed(UUID.randomUUID().toString(), Instant.now(), evt.orderId(),
+                    e.getMessage(), e.getReasonCode().name(), e.getSku(), evt.eventId());
             outbox.save(new OutboxMessage(evt.orderId(), inventoryTopic, "StockReservationFailed", mapper.writeValueAsString(fail)));
         }
     }
@@ -74,12 +78,14 @@ public class InventoryApplicationService {
     // If any item is unknown or has insufficient stock, throws before any write occurs.
     private void reserveAll(List<Events.OrderPlaced.LineItem> items) {
         List<String> skus = items.stream().map(Events.OrderPlaced.LineItem::sku).toList();
+        // findAllById refuses a null id; a line without a SKU is an unknown SKU, answered like any other failure
+        if (skus.contains(null)) throw ReservationFailedException.unknownSku(null);
         Map<String, StockItem> stockMap = stock.findAllById(skus).stream()
                 .collect(Collectors.toMap(StockItem::getSku, item -> item));
 
         for (var li : items) {
             StockItem item = stockMap.get(li.sku());
-            if (item == null) throw new IllegalArgumentException("unknown sku=" + li.sku());
+            if (item == null) throw ReservationFailedException.unknownSku(li.sku());
             item.reserve(li.quantity());
         }
 

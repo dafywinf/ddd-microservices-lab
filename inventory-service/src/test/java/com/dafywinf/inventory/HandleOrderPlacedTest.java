@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.util.List;
@@ -37,6 +39,7 @@ class HandleOrderPlacedTest implements SharedContainers {
     @Autowired StockItemRepository          stockRepo;
     @Autowired OutboxRepository             outboxRepo;
     @Autowired ProcessedEventRepository     processedRepo;
+    @Autowired ObjectMapper                 mapper;
 
     @BeforeEach
     void resetDatabase() {
@@ -73,6 +76,7 @@ class HandleOrderPlacedTest implements SharedContainers {
         assertThat(messages.get(0).getType()).isEqualTo("StockReserved");
         assertThat(messages.get(0).getStatus()).isEqualTo("PENDING");
         assertThat(messages.get(0).getAggregateId()).isEqualTo("order-1");
+        assertThat(payload(messages.get(0)).path("causationId").asString()).isEqualTo("evt-happy");
 
         assertThat(processedRepo.existsById("evt-happy")).isTrue();
     }
@@ -104,6 +108,11 @@ class HandleOrderPlacedTest implements SharedContainers {
         assertThat(messages).hasSize(1);
         assertThat(messages.get(0).getType()).isEqualTo("StockReservationFailed");
         assertThat(messages.get(0).getStatus()).isEqualTo("PENDING");
+        var failed = payload(messages.get(0));
+        assertThat(failed.path("reasonCode").asString()).isEqualTo("INSUFFICIENT_STOCK");
+        assertThat(failed.path("sku").asString()).isEqualTo("SKU-B");
+        assertThat(failed.path("reason").asString()).isEqualTo("insufficient stock for sku=SKU-B");
+        assertThat(failed.path("causationId").asString()).isEqualTo("evt-short");
 
         assertThat(processedRepo.existsById("evt-short")).isTrue();
     }
@@ -122,6 +131,11 @@ class HandleOrderPlacedTest implements SharedContainers {
         List<OutboxMessage> messages = outboxRepo.findAll();
         assertThat(messages).hasSize(1);
         assertThat(messages.get(0).getType()).isEqualTo("StockReservationFailed");
+        var failed = payload(messages.get(0));
+        assertThat(failed.path("reasonCode").asString()).isEqualTo("UNKNOWN_SKU");
+        assertThat(failed.path("sku").asString()).isEqualTo("GHOST-SKU");
+        assertThat(failed.path("reason").asString()).isEqualTo("unknown sku=GHOST-SKU");
+        assertThat(failed.path("causationId").asString()).isEqualTo("evt-unknown");
         assertThat(stockRepo.findById("SKU-A").orElseThrow().getAvailable()).isEqualTo(10);
     }
 
@@ -142,6 +156,24 @@ class HandleOrderPlacedTest implements SharedContainers {
         assertThat(skuA.getReserved()).isEqualTo(3);
 
         assertThat(outboxRepo.count()).isEqualTo(1);
+    }
+
+    @Test
+    @Story("A reply names the placement it answers")
+    @Description("Two deliveries of the same order with different eventIds each get a reply whose causationId is that delivery's eventId (#46).")
+    void eachReplyNamesTheOrderPlacedItAnswers() throws Exception {
+        stockRepo.save(new StockItem("SKU-A", 1));
+
+        service.handleOrderPlaced(orderPlaced("evt-first", "order-5", new Events.OrderPlaced.LineItem("SKU-A", 1)));
+        service.handleOrderPlaced(orderPlaced("evt-second", "order-5", new Events.OrderPlaced.LineItem("SKU-A", 1)));
+
+        assertThat(outboxRepo.findAll())
+                .extracting(m -> m.getType() + " " + payload(m).path("causationId").asString())
+                .containsExactlyInAnyOrder("StockReserved evt-first", "StockReservationFailed evt-second");
+    }
+
+    private JsonNode payload(OutboxMessage message) {
+        return mapper.readTree(message.getPayloadJson());
     }
 
     private static Events.OrderPlaced orderPlaced(

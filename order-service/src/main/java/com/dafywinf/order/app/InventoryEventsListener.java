@@ -41,7 +41,7 @@ public class InventoryEventsListener {
             var evt = mapper.readValue(payload, Events.StockReservationFailed.class);
             if (processed.existsById(evt.eventId())) return;
             processed.save(new ProcessedEvent(evt.eventId()));
-            orders.reject(evt.orderId(), evt.reason());
+            orders.reject(evt.orderId(), evt.reasonCode(), evt.sku());
             return;
         }
 
