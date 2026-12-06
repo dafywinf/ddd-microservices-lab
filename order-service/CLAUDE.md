@@ -14,7 +14,7 @@ rejects the order. Port 8081; Swagger UI at `/`.
 |---|---|
 | `domain/` | `Order` (state machine DRAFT → PLACED → CONFIRMED/REJECTED), `OrderLine`, `OrderStatus`, `OrderRepository` |
 | `app/` | `OrderApplicationService` (`@Transactional` use cases), `InventoryEventsListener`, `OutboxPublisher` |
-| `api/` | `OrderController`: `POST /orders`, `POST /orders/{id}/lines`, `POST /orders/{id}/place`, `GET /orders`, `GET /orders/{id}` |
+| `api/` | `OrderController`: `POST /orders`, `POST /orders/{id}/lines`, `POST /orders/{id}/place`, `GET /orders`, `GET /orders/{id}`; `ApiExceptionHandler`: the error contract |
 | `events/` | `Events.java`: event records, copied by hand in inventory-service (shared contracts are T20/T21) |
 | `outbox/`, `idempotency/` | Outbox rows and processed-event ids in Mongo |
 | `config/` | `MongoConfig` (transaction manager), `OpenApiConfig` (Swagger title version from the jar manifest) |
@@ -23,10 +23,17 @@ Mongo: database `orders`, collections `orders`, `outbox`, `processed_events`. Tr
 Locally the URI is `mongodb://localhost:27018/orders?replicaSet=rs0&directConnection=true`; SIT sets
 `SPRING_MONGODB_URI`.
 
+## Error contract (T14)
+
+Every refusal is RFC 9457 problem details (`application/problem+json`) with a stable `code`; see the design's "Error
+contract". `Order` throws domain exceptions (`OrderNotDraftException`, `EmptyOrderException`,
+`InvalidQuantityException`; the app service throws `OrderNotFoundException`), and `api/ApiExceptionHandler` (a
+`ResponseEntityExceptionHandler`) maps them: 404 `ORDER_NOT_FOUND`, 409 `ORDER_NOT_DRAFT`, 422 `ORDER_EMPTY`, 400
+`VALIDATION_FAILED`. Every other framework 400 (unreadable body, bad paging) also gets `VALIDATION_FAILED`. Add a new
+refusal as a domain exception plus a handler there, with a test in `api/ApiExceptionHandlerTest`.
+
 ## Known gaps (each is planned work; don't fix one outside its task)
 
-- **Domain errors return HTTP 500**: there is no `@ControllerAdvice`; `Order` throws `IllegalStateException` /
-  `IllegalArgumentException`. RFC 9457 problem details are T14.
 - **The rejection reason is discarded**: `Order.reject(reason)` ignores its argument and `GET /orders/{id}` has no
   reason. T15.
 - **Outcome events can be lost**: `InventoryEventsListener` saves the `ProcessedEvent` before applying the outcome,

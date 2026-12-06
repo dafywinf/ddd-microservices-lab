@@ -12,8 +12,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * The Order state machine, without Spring: DRAFT → PLACED → CONFIRMED or REJECTED.
  * <p>
- * The exception types are today's JDK ones; T14 replaces them with domain exceptions and updates these tests.
- * Nothing here asserts the rejection reason: {@link Order#reject(String)} discards it today, and storing it is T15.
+ * Refusals the API reports use domain exceptions (T14): {@link OrderNotDraftException}, {@link EmptyOrderException}
+ * and {@link InvalidQuantityException}. Confirming or rejecting from the wrong state is an {@code IllegalStateException}:
+ * only the Kafka listener does that. Nothing here asserts the rejection reason: storing it is T15.
  */
 @Epic("Order Management")
 @Feature("Order State Machine")
@@ -49,7 +50,7 @@ class OrderTest {
         void aLineWithZeroQuantityIsRefused() {
             var order = Order.draft();
 
-            assertThatThrownBy(() -> order.addLine("SKU-A", 0)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> order.addLine("SKU-A", 0)).isInstanceOf(InvalidQuantityException.class);
             assertThat(order.getLines()).isEmpty();
         }
 
@@ -58,7 +59,7 @@ class OrderTest {
         void aLineWithNegativeQuantityIsRefused() {
             var order = Order.draft();
 
-            assertThatThrownBy(() -> order.addLine("SKU-A", -1)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> order.addLine("SKU-A", -1)).isInstanceOf(InvalidQuantityException.class);
             assertThat(order.getLines()).isEmpty();
         }
 
@@ -88,7 +89,7 @@ class OrderTest {
         void anEmptyDraftCannotBePlaced() {
             var order = Order.draft();
 
-            assertThatThrownBy(order::place).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(order::place).isInstanceOf(EmptyOrderException.class);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.DRAFT);
         }
 
@@ -119,7 +120,7 @@ class OrderTest {
         void linesCannotBeAddedToAPlacedOrder() {
             var order = placedOrder();
 
-            assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(OrderNotDraftException.class);
             assertThat(order.getLines()).hasSize(1);
         }
 
@@ -128,7 +129,7 @@ class OrderTest {
         void aPlacedOrderCannotBePlacedAgain() {
             var order = placedOrder();
 
-            assertThatThrownBy(order::place).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(order::place).isInstanceOf(OrderNotDraftException.class);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.PLACED);
         }
 
@@ -164,8 +165,8 @@ class OrderTest {
 
             assertThatThrownBy(order::confirm).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> order.reject("late")).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(order::place).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(order::place).isInstanceOf(OrderNotDraftException.class);
+            assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(OrderNotDraftException.class);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
         }
     }
@@ -181,8 +182,8 @@ class OrderTest {
 
             assertThatThrownBy(() -> order.reject("again")).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(order::confirm).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(order::place).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(order::place).isInstanceOf(OrderNotDraftException.class);
+            assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(OrderNotDraftException.class);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.REJECTED);
         }
     }

@@ -1,7 +1,5 @@
 package com.dafywinf.order.domain;
 
-import com.dafywinf.order.domain.OrderLine;
-import com.dafywinf.order.domain.OrderStatus;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -33,14 +31,14 @@ public class Order {
     }
 
     public void addLine(String sku, int quantity) {
-        if (status != OrderStatus.DRAFT) throw new IllegalStateException("can only add lines to DRAFT orders");
-        if (quantity <= 0) throw new IllegalArgumentException("quantity must be > 0");
+        if (status != OrderStatus.DRAFT) throw new OrderNotDraftException(id, status, "add lines to");
+        if (quantity <= 0) throw new InvalidQuantityException(quantity);
         lines.add(new OrderLine(sku, quantity));
     }
 
     public void place() {
-        if (status != OrderStatus.DRAFT) throw new IllegalStateException("only DRAFT orders can be placed");
-        if (lines.isEmpty()) throw new IllegalStateException("cannot place an order with no lines");
+        if (status != OrderStatus.DRAFT) throw new OrderNotDraftException(id, status, "place");
+        if (lines.isEmpty()) throw new EmptyOrderException(id);
         status = OrderStatus.PLACED;
     }
 

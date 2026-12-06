@@ -2,6 +2,7 @@ package com.dafywinf.order.api;
 
 import com.dafywinf.order.app.OrderApplicationService;
 import com.dafywinf.order.domain.Order;
+import com.dafywinf.order.domain.OrderNotFoundException;
 import com.dafywinf.order.domain.OrderRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -68,9 +69,8 @@ public class OrderController {
 
     @Operation(summary = "Get an order and its status")
     @GetMapping("/{id}")
-    public ResponseEntity<?> get(@PathVariable String id) {
-        return repo.findById(id).<ResponseEntity<?>>map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public Order get(@PathVariable String id) {
+        return repo.findById(id).orElseThrow(() -> new OrderNotFoundException(id));
     }
 
     public record CreateOrderResponse(String id) {}
