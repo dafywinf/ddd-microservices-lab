@@ -1,6 +1,7 @@
 package com.dafywinf.order.app;
 
 import com.dafywinf.order.domain.Order;
+import com.dafywinf.order.domain.OrderNotFoundException;
 import com.dafywinf.order.domain.OrderRepository;
 import com.dafywinf.order.events.Events;
 import com.dafywinf.order.outbox.OutboxMessage;
@@ -41,14 +42,14 @@ public class OrderApplicationService {
     }
 
     public void addLine(String orderId, String sku, int qty) {
-        Order o = orders.findById(orderId).orElseThrow();
+        Order o = find(orderId);
         o.addLine(sku, qty);
         orders.save(o);
     }
 
     @Transactional
     public void placeOrder(String orderId) {
-        Order o = orders.findById(orderId).orElseThrow();
+        Order o = find(orderId);
         o.place();
         orders.save(o);
 
@@ -70,13 +71,17 @@ public class OrderApplicationService {
     }
 
     public void confirm(String orderId) {
-        Order o = orders.findById(orderId).orElseThrow();
+        Order o = find(orderId);
         o.confirm();
         orders.save(o);
     }
 
+    private Order find(String orderId) {
+        return orders.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
+    }
+
     public void reject(String orderId, String reason) {
-        Order o = orders.findById(orderId).orElseThrow();
+        Order o = find(orderId);
         o.reject(reason);
         orders.save(o);
     }

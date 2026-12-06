@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: order-service
+  # Framework errors as RFC 9457 problem details too (design: error contract). ApiExceptionHandler takes over Boot's
+  # own handler and adds the stable codes
+  mvc:
+    problemdetails:
+      enabled: true
   # The platform's single MongoDB (host port 27018), shared with inventory-service, each with its own database.
   # directConnection: the replica set advertises mongo-inventory:27017, which only resolves inside Docker.
   mongodb:
