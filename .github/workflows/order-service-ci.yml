@@ -6,6 +6,8 @@ on:
     paths:
       - 'order-service/**'       # <--- ONLY trigger on changes here
       - '.github/workflows/order-service-ci.yml'
+      - '.github/scripts/spec-summary.py'
+      - 'acceptance.version'
       - 'release.config.mjs'
       - 'release/**'
       - 'package*.json'
@@ -14,6 +16,8 @@ on:
     paths:
       - 'order-service/**'
       - '.github/workflows/order-service-ci.yml'
+      - '.github/scripts/spec-summary.py'
+      - 'acceptance.version'
       - 'release.config.mjs'
       - 'release/**'
       - 'package*.json'
@@ -68,6 +72,7 @@ jobs:
     # An image of every commit, tagged sha-<commit>, from the jar the tests just ran against. ATDD component specs run
     # against it (T11). Pushed on main only; a release promotes it to :<version> without rebuilding
     - name: Build image sha-${{ steps.commit.outputs.short }}
+      id: image
       env:
         SHORT: ${{ steps.commit.outputs.short }}
         SHA: ${{ steps.commit.outputs.sha }}
@@ -79,6 +84,61 @@ jobs:
           --label org.opencontainers.image.title=order-service \
           .
         docker image ls "$IMAGE"
+
+    # ATDD component specs (T11) against the image just built, before anything is pushed, so a sha- image on GHCR
+    # has passed them. The spec repo is checked out read-only at the version pinned in acceptance.version (Renovate
+    # bumps it on new spec-repo tags)
+    - name: Acceptance spec version
+      id: specs
+      run: echo "version=$(tr -d '[:space:]' < ../acceptance.version)" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the acceptance specs ${{ steps.specs.outputs.version }}
+      uses: actions/checkout@v7
+      with:
+        repository: ${{ github.repository_owner }}/ddd-microservices-lab-acceptance
+        ref: ${{ steps.specs.outputs.version }}
+        path: acceptance
+        persist-credentials: false
+
+    # The gate: every order-service component spec that isn't @Pending must pass. Its reports are moved aside so the
+    # pending run below starts from an empty reports folder
+    - name: Component specs (gating)
+      working-directory: ./acceptance
+      env:
+        SHORT: ${{ steps.commit.outputs.short }}
+      run: |
+        set +e
+        mvn verify --batch-mode -ntp -Dsut.tier=component -Dsut.service=order-service -Dsut.version="sha-$SHORT" \
+          -DexcludedGroups=pending
+        status=$?
+        mv target/surefire-reports target/gating-reports 2>/dev/null
+        exit $status
+
+    # Information only: @Pending specs describe behaviour the service may not have yet, so they never fail the job.
+    # The summary lists which now pass (the spec repo un-pends those after a release) and which still fail
+    - name: Component specs (pending, information only)
+      if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+      continue-on-error: true
+      working-directory: ./acceptance
+      env:
+        SHORT: ${{ steps.commit.outputs.short }}
+      run: |
+        mvn verify --batch-mode -ntp -Dsut.tier=component -Dsut.service=order-service -Dsut.version="sha-$SHORT" \
+          -Dgroups=pending || echo "Some pending specs fail, as expected until their behaviour is built"
+
+    - name: Spec summary
+      if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+      run: |
+        python3 -I ../.github/scripts/spec-summary.py order-service "${{ steps.specs.outputs.version }}" \
+          ../acceptance/target/gating-reports ../acceptance/target/surefire-reports >> "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@v7
+      if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+      with:
+        name: order-service-spec-allure-results
+        path: acceptance/target/allure-results
+        if-no-files-found: ignore
+        retention-days: 30
 
     - uses: docker/login-action@v4
       if: github.event_name == 'push' && github.ref == 'refs/heads/main'
