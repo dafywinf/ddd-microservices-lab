@@ -23,8 +23,13 @@ public class StockItem {
     }
 
     public void reserve(int qty) {
-        if (qty <= 0) throw new IllegalArgumentException("qty must be > 0");
-        if (available < qty) throw new IllegalStateException("insufficient stock for sku=" + sku);
+        if (qty <= 0) {
+            throw new ReservationFailedException(ReservationFailureReason.INVALID_QUANTITY, sku, "qty must be > 0");
+        }
+        if (available < qty) {
+            throw new ReservationFailedException(ReservationFailureReason.INSUFFICIENT_STOCK, sku,
+                    "insufficient stock for sku=" + sku);
+        }
         available -= qty;
         reserved += qty;
     }

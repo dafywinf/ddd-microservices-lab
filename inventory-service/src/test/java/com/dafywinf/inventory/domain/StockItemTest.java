@@ -9,8 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * StockItem.reserve, without Spring. The exception types are today's JDK ones; a later error-contract task may
- * replace them with domain exceptions.
+ * StockItem.reserve, without Spring. A refusal is a {@link ReservationFailedException} with its reason code and SKU,
+ * which the StockReservationFailed reply carries (T15).
  */
 @Epic("Inventory Management")
 @Feature("Stock Reservation Rules")
@@ -65,7 +65,8 @@ class StockItemTest {
     void reservingMoreThanAvailableIsRefusedAndChangesNothing() {
         var item = new StockItem("SKU-A", 5);
 
-        assertThatThrownBy(() -> item.reserve(6)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> item.reserve(6)).isInstanceOfSatisfying(ReservationFailedException.class,
+                e -> refused(e, ReservationFailureReason.INSUFFICIENT_STOCK));
         assertThat(item.getAvailable()).isEqualTo(5);
         assertThat(item.getReserved()).isZero();
     }
@@ -76,7 +77,8 @@ class StockItemTest {
         var item = new StockItem("SKU-A", 5);
         item.reserve(4);
 
-        assertThatThrownBy(() -> item.reserve(2)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> item.reserve(2)).isInstanceOfSatisfying(ReservationFailedException.class,
+                e -> refused(e, ReservationFailureReason.INSUFFICIENT_STOCK));
         assertThat(item.getAvailable()).isEqualTo(1);
         assertThat(item.getReserved()).isEqualTo(4);
     }
@@ -86,7 +88,8 @@ class StockItemTest {
     void reservingZeroIsRefusedAndChangesNothing() {
         var item = new StockItem("SKU-A", 5);
 
-        assertThatThrownBy(() -> item.reserve(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> item.reserve(0)).isInstanceOfSatisfying(ReservationFailedException.class,
+                e -> refused(e, ReservationFailureReason.INVALID_QUANTITY));
         assertThat(item.getAvailable()).isEqualTo(5);
         assertThat(item.getReserved()).isZero();
     }
@@ -96,8 +99,15 @@ class StockItemTest {
     void reservingANegativeQuantityIsRefusedAndChangesNothing() {
         var item = new StockItem("SKU-A", 5);
 
-        assertThatThrownBy(() -> item.reserve(-1)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> item.reserve(-1)).isInstanceOfSatisfying(ReservationFailedException.class,
+                e -> refused(e, ReservationFailureReason.INVALID_QUANTITY));
         assertThat(item.getAvailable()).isEqualTo(5);
         assertThat(item.getReserved()).isZero();
+    }
+
+    /** A refusal names its reason code and the SKU, for the StockReservationFailed reply (T15). */
+    private static void refused(ReservationFailedException e, ReservationFailureReason reasonCode) {
+        assertThat(e.getReasonCode()).isEqualTo(reasonCode);
+        assertThat(e.getSku()).isEqualTo("SKU-A");
     }
 }

@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>
  * Refusals the API reports use domain exceptions (T14): {@link OrderNotDraftException}, {@link EmptyOrderException}
  * and {@link InvalidQuantityException}. Confirming or rejecting from the wrong state is an {@code IllegalStateException}:
- * only the Kafka listener does that. Nothing here asserts the rejection reason: storing it is T15.
+ * only the Kafka listener does that. A rejection stores inventory-service's reason code and the refused SKU (T15).
  */
 @Epic("Order Management")
 @Feature("Order State Machine")
@@ -107,7 +107,7 @@ class OrderTest {
         void aDraftCannotBeRejected() {
             var order = draftWithOneLine();
 
-            assertThatThrownBy(() -> order.reject("insufficient stock")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> order.reject("INSUFFICIENT_STOCK", "SKU-A")).isInstanceOf(IllegalStateException.class);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.DRAFT);
         }
     }
@@ -148,9 +148,11 @@ class OrderTest {
         void aPlacedOrderIsRejected() {
             var order = placedOrder();
 
-            order.reject("insufficient stock");
+            order.reject("INSUFFICIENT_STOCK", "SKU-A");
 
             assertThat(order.getStatus()).isEqualTo(OrderStatus.REJECTED);
+            assertThat(order.getReasonCode()).isEqualTo("INSUFFICIENT_STOCK");
+            assertThat(order.getRejectedSku()).isEqualTo("SKU-A");
         }
     }
 
@@ -164,7 +166,7 @@ class OrderTest {
             order.confirm();
 
             assertThatThrownBy(order::confirm).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> order.reject("late")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> order.reject("UNKNOWN_SKU", "SKU-B")).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(order::place).isInstanceOf(OrderNotDraftException.class);
             assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(OrderNotDraftException.class);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
@@ -178,13 +180,15 @@ class OrderTest {
         @Story("A rejected order is final")
         void aRejectedOrderCannotBeRejectedAgainConfirmedPlacedOrChanged() {
             var order = placedOrder();
-            order.reject("insufficient stock");
+            order.reject("INSUFFICIENT_STOCK", "SKU-A");
 
-            assertThatThrownBy(() -> order.reject("again")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> order.reject("UNKNOWN_SKU", "SKU-B")).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(order::confirm).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(order::place).isInstanceOf(OrderNotDraftException.class);
             assertThatThrownBy(() -> order.addLine("SKU-B", 1)).isInstanceOf(OrderNotDraftException.class);
             assertThat(order.getStatus()).isEqualTo(OrderStatus.REJECTED);
+            assertThat(order.getReasonCode()).isEqualTo("INSUFFICIENT_STOCK");
+            assertThat(order.getRejectedSku()).isEqualTo("SKU-A");
         }
     }
 

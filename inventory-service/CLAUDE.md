@@ -153,7 +153,13 @@ The original `OrdersListener` iterated over line items calling `inventory.reserv
 2. All stock reservations via private `reserveAll()` — items mutated in-memory first, committed in one `saveAll()` only if every item passes
 3. `OutboxMessage` save (`StockReserved` or `StockReservationFailed`)
 
-Domain exceptions (`IllegalArgumentException`, `IllegalStateException`) are caught **inside** the transaction so the failure path commits the idempotency mark + failure outbox message with zero stock writes. Infrastructure exceptions propagate out and trigger a full rollback so the event is reprocessed.
+Domain failures (`ReservationFailedException`: unknown SKU, insufficient stock, invalid quantity) are caught **inside** the transaction so the failure path commits the idempotency mark + failure outbox message with zero stock writes. Any other exception propagates out and triggers a full rollback so the event is reprocessed.
+
+### Reply fields (T15, #46)
+Every reply carries `causationId`, the `eventId` of the `OrderPlaced` it answers. `StockReservationFailed` also
+carries `reasonCode` (`INSUFFICIENT_STOCK`, `UNKNOWN_SKU`, `INVALID_QUANTITY`, from `ReservationFailureReason`) and
+`sku` (the line that failed), next to the free-text `reason`, which stays for compatibility. Never remove an event
+field: consumers and the acceptance specs read them. `events/EventsTest` pins the field names.
 
 `@EnableTransactionManagement` was added to `InventoryServiceApplication`. Spring Boot auto-configures `MongoTransactionManager` because the MongoDB URI already specifies `replicaSet=rs0`.
 

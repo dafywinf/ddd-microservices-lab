@@ -113,7 +113,7 @@ class KafkaEndToEndTest implements SharedContainers {
 
         waitForOrdersEvent(orderId);
 
-        var evt = new Events.StockReserved(UUID.randomUUID().toString(), Instant.now(), orderId);
+        var evt = new Events.StockReserved(UUID.randomUUID().toString(), Instant.now(), orderId, UUID.randomUUID().toString());
         publishInventoryEvent(orderId, mapper.writeValueAsString(evt), "StockReserved");
 
         waitForOrderStatus(orderId, OrderStatus.CONFIRMED);
@@ -129,12 +129,16 @@ class KafkaEndToEndTest implements SharedContainers {
 
         waitForOrdersEvent(orderId);
 
-        var evt = new Events.StockReservationFailed(UUID.randomUUID().toString(), Instant.now(), orderId, "Insufficient stock for SKU-A");
+        var evt = new Events.StockReservationFailed(UUID.randomUUID().toString(), Instant.now(), orderId,
+                "insufficient stock for sku=SKU-A", "INSUFFICIENT_STOCK", "SKU-A", UUID.randomUUID().toString());
         publishInventoryEvent(orderId, mapper.writeValueAsString(evt), "StockReservationFailed");
 
         waitForOrderStatus(orderId, OrderStatus.REJECTED);
 
-        assertThat(orderRepo.findById(orderId).orElseThrow().getStatus()).isEqualTo(OrderStatus.REJECTED);
+        var order = orderRepo.findById(orderId).orElseThrow();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.REJECTED);
+        assertThat(order.getReasonCode()).isEqualTo("INSUFFICIENT_STOCK");
+        assertThat(order.getRejectedSku()).isEqualTo("SKU-A");
     }
 
     // --- Allure Step Helpers ---

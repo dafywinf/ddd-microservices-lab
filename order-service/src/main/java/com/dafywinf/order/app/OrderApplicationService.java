@@ -80,9 +80,9 @@ public class OrderApplicationService {
         return orders.findById(orderId).orElseThrow(() -> new OrderNotFoundException(orderId));
     }
 
-    public void reject(String orderId, String reason) {
+    public void reject(String orderId, String reasonCode, String rejectedSku) {
         Order o = find(orderId);
-        o.reject(reason);
+        o.reject(reasonCode, rejectedSku);
         orders.save(o);
     }
 }

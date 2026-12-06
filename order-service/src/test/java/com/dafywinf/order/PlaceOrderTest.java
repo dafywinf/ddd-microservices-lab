@@ -83,7 +83,7 @@ class PlaceOrderTest implements SharedContainers {
         outboxRepo.deleteAll();
 
         var eventId = UUID.randomUUID().toString();
-        var evt = new Events.StockReserved(eventId, Instant.now(), orderId);
+        var evt = new Events.StockReserved(eventId, Instant.now(), orderId, UUID.randomUUID().toString());
         inventoryListener.onInventoryEvent(inventoryRecord("StockReserved", orderId, mapper.writeValueAsString(evt)));
 
         Order order = orderRepo.findById(orderId).orElseThrow();
@@ -101,12 +101,34 @@ class PlaceOrderTest implements SharedContainers {
         outboxRepo.deleteAll();
 
         var eventId = UUID.randomUUID().toString();
-        var evt = new Events.StockReservationFailed(eventId, Instant.now(), orderId, "Insufficient stock for SKU-A");
+        var evt = new Events.StockReservationFailed(eventId, Instant.now(), orderId,
+                "insufficient stock for sku=SKU-A", "INSUFFICIENT_STOCK", "SKU-A", UUID.randomUUID().toString());
         inventoryListener.onInventoryEvent(inventoryRecord("StockReservationFailed", orderId, mapper.writeValueAsString(evt)));
 
         Order order = orderRepo.findById(orderId).orElseThrow();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.REJECTED);
+        assertThat(order.getReasonCode()).isEqualTo("INSUFFICIENT_STOCK");
+        assertThat(order.getRejectedSku()).isEqualTo("SKU-A");
         assertThat(processedRepo.existsById(eventId)).isTrue();
+    }
+
+    @Test
+    @Story("A rejected order shows why")
+    @Description("A StockReservationFailed from an inventory-service that predates T15 (no reasonCode or sku) still rejects the order, with neither set.")
+    void aFailureWithoutReasonCodeStillRejects() throws Exception {
+        String orderId = service.createDraft();
+        service.addLine(orderId, "SKU-A", 99);
+        service.placeOrder(orderId);
+
+        var payload = """
+                {"eventId":"%s","occurredAt":"2026-12-06T10:00:00Z","orderId":"%s","reason":"insufficient stock for sku=SKU-A"}
+                """.formatted(UUID.randomUUID(), orderId);
+        inventoryListener.onInventoryEvent(inventoryRecord("StockReservationFailed", orderId, payload));
+
+        Order order = orderRepo.findById(orderId).orElseThrow();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.REJECTED);
+        assertThat(order.getReasonCode()).isNull();
+        assertThat(order.getRejectedSku()).isNull();
     }
 
     @Test
@@ -118,7 +140,7 @@ class PlaceOrderTest implements SharedContainers {
         service.placeOrder(orderId);
 
         var eventId = UUID.randomUUID().toString();
-        var evt = new Events.StockReserved(eventId, Instant.now(), orderId);
+        var evt = new Events.StockReserved(eventId, Instant.now(), orderId, UUID.randomUUID().toString());
         String payload = mapper.writeValueAsString(evt);
 
         inventoryListener.onInventoryEvent(inventoryRecord("StockReserved", orderId, payload));
