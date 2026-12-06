@@ -52,6 +52,12 @@ docker compose -f platform/platform.yml down -v   # stop and wipe
   `@ServiceConnection`) and carry `@DirtiesContext`. Don't add per-class containers, `@DynamicPropertySource` or
   `Thread.sleep` waits. `TestImages` is the only place image names live.
 - **Operational** tests: `ApiDocumentationTest`, `PrometheusMetricsTest`.
+- **Acceptance specs in CI** (T11): after the image build, each service's CI checks out the spec repo at the tag in
+  `acceptance.version` and runs that service's component specs against the `sha-` image. Specs that aren't
+  `@Pending` gate the build; `@Pending` ones run for information, and the job summary lists which pass. To run the
+  same locally: `mvn package -DskipTests`, `docker build -f docker/Dockerfile -t ghcr.io/dafywinf/<service>:sha-local .`,
+  then in a read-only checkout of the spec repo `mvn verify -Dsut.tier=component -Dsut.service=<service>
+  -Dsut.version=sha-local -DexcludedGroups=pending` (or `-Dgroups=pending`). Renovate bumps `acceptance.version`.
 - **Allure is the common language** for every test here and every acceptance spec. Allure records each test
   automatically. Label every new test class with `@Epic`/`@Feature` and each test with `@Story`, reusing the existing
   epic names ("Order Management", "Inventory Management", "Observability"), so the reports group by behaviour.

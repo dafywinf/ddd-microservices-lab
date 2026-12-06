@@ -15,6 +15,13 @@
       "matchDepNames": ["java-jdk", "eclipse-temurin"],
       "groupName": "Java",
       "allowedVersions": "/^(25|29|33|37)(\\D|$)/"
+    },
+    {
+      "description": "The acceptance specs (ATDD T11): their own PR per spec-repo tag, titled test(acceptance) so a bump never releases a service. CI runs the new specs on the PR",
+      "matchDepNames": ["dafywinf/ddd-microservices-lab-acceptance"],
+      "groupName": "acceptance specs",
+      "semanticCommitType": "test",
+      "semanticCommitScope": "acceptance"
     }
   ],
   "docker-compose": {
@@ -37,6 +44,14 @@
       "managerFilePatterns": ["/(^|/)src/test/java/.+/TestImages\\.java$/"],
       "matchStrings": ["DockerImageName\\.parse\\(\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\"\\)"],
       "datasourceTemplate": "docker"
+    },
+    {
+      "description": "The acceptance spec version in acceptance.version, a spec-repo tag such as v0.1.0",
+      "customType": "regex",
+      "managerFilePatterns": ["/^acceptance\\.version$/"],
+      "matchStrings": ["^(?<currentValue>v\\d+\\.\\d+\\.\\d+)\\s*$"],
+      "depNameTemplate": "dafywinf/ddd-microservices-lab-acceptance",
+      "datasourceTemplate": "github-tags"
     }
   ]
 }
