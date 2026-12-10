@@ -25,7 +25,7 @@ services:
   # ── MongoDB ──────────────────────────────────────────────────────────────────
 
   mongo-inventory:
-    image: mongo:9.0.8
+    image: mongo:9.0.9
     container_name: mongo-inventory
     ports:
       - "27018:27017"    # host:27018  →  container:27017
@@ -43,7 +43,7 @@ services:
   # The || true guard makes it idempotent — safe to re-run if the platform
   # is brought down and back up without wiping volumes.
   mongo-inventory-init:
-    image: mongo:9.0.8
+    image: mongo:9.0.9
     container_name: mongo-inventory-init
     depends_on:
       mongo-inventory:
@@ -95,7 +95,7 @@ services:
   # ── Redpanda ─────────────────────────────────────────────────────────────────
 
   redpanda:
-    image: redpandadata/redpanda:v26.3.1
+    image: redpandadata/redpanda:v26.3.2
     container_name: redpanda
     ports:
       - "9092:9092"    # EXTERNAL listener — Kafka API reachable from the host
@@ -126,7 +126,7 @@ services:
   # Pre-creates both topics so consumers (OrdersListener, kafka-tail) can
   # subscribe immediately without waiting for a producer to create them.
   redpanda-init:
-    image: redpandadata/redpanda:v26.3.1
+    image: redpandadata/redpanda:v26.3.2
     container_name: redpanda-init
     depends_on:
       redpanda:
@@ -163,7 +163,7 @@ services:
     networks: [lab-net]
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.0
     container_name: grafana
     ports:
       - "3000:3000"
